@@ -1,0 +1,117 @@
+# RQ Manager
+
+RQ Manager installs [RQ MOD](https://github.com/RQ-Modding/RQ-Mod) and its mods in your copy of
+Rance Quest Magnum, keeps them up to date, turns mods off and on, and puts the last version back
+when an update goes wrong. It reads the same list of mods as the
+[Mods page](https://rq-modding.github.io/rq-modding-docs/mods): only mods with a release there.
+
+It is for Windows, like RQ MOD. RQ MOD is a public beta, and so is the Manager.
+
+## Getting it
+
+Download `rq-manager-<version>-windows.zip` from the
+[releases](https://github.com/RQ-Modding/rq-manager/releases), or from the
+[Download page](https://rq-modding.github.io/rq-modding-docs/download), and unzip it anywhere: your
+game folder is a good place. It is one program, `rq-manager.exe`, with nothing to install.
+
+When a newer RQ Manager is out, a bar at the top of its window offers it; one click and it starts
+again as the new version.
+
+## Using it
+
+1. Start `rq-manager.exe`. Put in the game folder (or in its `xsystem4`), it finds the game at once;
+   otherwise it asks for the folder that holds `RanceQuest.ain`.
+2. **RQ MOD** page: **Install RQ MOD**. Then **Play** starts the game with RQ MOD.
+3. **Mods** page: pick a mod and **Install**. A mod that needs another one, or a newer RQ MOD, says
+   so and brings it in the same step. Two mods that do not work together are never on together.
+
+Close the game before changing anything: the Manager waits for it.
+
+What each button does:
+
+| Button | What it does |
+| --- | --- |
+| Install, Update | Downloads the release, checks it against the list's size and SHA-256, and puts it in place |
+| Update all | Every update at once, RQ MOD's first |
+| Turn off, Turn on | Moves the mod's folder to `rq-manager\off` and back. Its settings stay |
+| Remove | Takes the mod's folder out. Its settings and saved data stay |
+| Back to the last version | Puts back what the last update or removal replaced |
+| Remove RQ MOD | Takes out the files RQ MOD's zip put in. The game itself runs as before |
+
+## What it keeps safe
+
+- **Your saves** are never written or removed. Before a mod that leaves things in the save is
+  installed or removed, the Manager offers a copy of the save folder first, in
+  `rq-manager\save-copies`.
+- **Your RQ MOD settings:** an update keeps every value of your `xsystem4\config.json` and adds the
+  new ones.
+- **What a mod wrote in its own folder** stays when the mod is updated.
+- **The game's own files** are never touched.
+- **A step stopped halfway** (the PC turned off, no network) is finished the next time the Manager
+  starts: each step writes to a side folder first and keeps a list of its moves until the end.
+
+It downloads only over HTTPS, only from GitHub, and only the files the list names, each checked
+before anything is unpacked.
+
+## Where it keeps things
+
+In the game folder, beside `mods`:
+
+| `rq-manager\` | Holds |
+| --- | --- |
+| `state.json` | What the Manager installed: RQ MOD's version and files, each mod's version, folder and files |
+| `off\` | The mods turned off |
+| `backup\` | The last version of RQ MOD and of each mod, for Back to the last version |
+| `save-copies\` | The copies of the save folder it made; it never deletes them |
+| `rq-manager.log` | What it did, to attach to a bug report |
+
+Its own settings (the game folders it was used on) are in `%LOCALAPPDATA%\RQ Manager`.
+
+Mods you put in `mods` by hand are listed too. A mod of the list installed by hand can be updated:
+the first update keeps every file the new release does not have. A zip unpacked one folder too deep
+is named, with a button that moves it up.
+
+## The command line
+
+The same work with no window, for scripts and tests:
+
+```
+rq-manager [--game DIR] [--catalog URL|FILE] [--yes] [--no-save-copy] COMMAND [ID...]
+    status                       JSON: RQ MOD, each mod and its state
+    install-rqmod | update-rqmod | remove-rqmod
+    install ID... | update ID... | update-all
+    off ID... | on ID... | remove ID... | restore ID|rqmod | fix FOLDER
+    update-manager
+rq-manager --shot PAGE FILE.png [--game DIR] [--select ID|progress] [--size WxH] [--scale F]
+```
+
+A step that would ask a question in the window (a mod brought in, another turned off, the save
+copy) ends with exit code 3 and the question; `--yes` answers yes. Exit codes: 0 done, 1 failed,
+2 a wrong command line, 3 asks first.
+
+`--catalog` reads another list instead of the site's, such as a file on disk; such a list may name
+zips on disk. It is for testing.
+
+## Building
+
+On Windows with [MSYS2](https://www.msys2.org/), in its MINGW64 shell:
+
+```
+pacman -S --needed base-devel mingw-w64-x86_64-gcc mingw-w64-x86_64-meson mingw-w64-x86_64-pkg-config mingw-w64-x86_64-SDL2 mingw-w64-x86_64-zlib
+meson setup build --buildtype=release
+ninja -C build
+```
+
+`build/rq-manager.exe` is linked statically and needs no DLL beside it. A push to `main` builds the
+release zip as a workflow artifact; a tag `v<version>` matching `meson.build` publishes it as a
+release.
+
+## License
+
+GPL-2.0-or-later (`COPYING`). What it is built from is in `CREDITS.md`.
+
+## Community
+
+- [RQ MOD on Discord](https://discord.gg/maCKqfTGne), the official server: questions, bugs and ideas
+- [Rance & Alicesoft Western Community](https://discord.gg/RANCE) on Discord
+- This repository's issues

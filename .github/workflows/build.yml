@@ -1,0 +1,92 @@
+name: Build
+
+# Every push and pull request builds the Windows zip and keeps it as a workflow artifact.
+# A tag v<version> (matching the version in meson.build) also publishes it as a GitHub release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# The Release step creates the GitHub release: the organization's default token only reads.
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    name: Windows
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          update: true
+          install: >-
+            base-devel
+            zip
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-meson
+            mingw-w64-x86_64-pkg-config
+            mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-zlib
+
+      - name: Version
+        id: version
+        run: |
+          v=$(sed -n "s/^ *version : '\([^']*\)'.*/\1/p" meson.build | head -1)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$v" ]]; then
+            echo "Tag ${GITHUB_REF#refs/tags/} does not match the version $v in meson.build" >&2
+            exit 1
+          fi
+
+      - name: Build
+        run: |
+          meson setup build --buildtype=release
+          ninja -C build
+
+      # The program runs: --help prints its usage and ends with 0. It needs no DLL beside it.
+      - name: Run
+        run: |
+          ./build/rq-manager.exe --help
+          if objdump -p build/rq-manager.exe | grep -i "DLL Name" | grep -iv -E "kernel32|user32|gdi32|shell32|ole32|oleaut32|advapi32|winhttp|bcrypt|opengl32|imm32|winmm|version|setupapi|cfgmgr32|msvcrt|ucrtbase|api-ms-win|comdlg32|shlwapi|uuid|rpcrt4"; then
+            echo "rq-manager.exe needs a DLL that Windows does not have" >&2
+            exit 1
+          fi
+
+      - name: Package
+        run: |
+          pkg=rq-manager
+          mkdir -p $pkg/licenses/imgui $pkg/licenses/cimgui
+          cp build/rq-manager.exe README.md CHANGELOG.md CREDITS.md COPYING $pkg/
+          for l in SDL2 zlib gcc libgcc libstdc++ libwinpthread crt headers; do
+            if [ -d /mingw64/share/licenses/$l ]; then cp -r /mingw64/share/licenses/$l $pkg/licenses/; fi
+          done
+          cp third_party/cimgui/imgui/LICENSE.txt $pkg/licenses/imgui/
+          cp third_party/cimgui/LICENSE $pkg/licenses/cimgui/
+          cd $pkg && zip -r -9 ../rq-manager-${{ steps.version.outputs.version }}-windows.zip . && cd ..
+          # The release's text: this version's section of CHANGELOG.md.
+          awk -v v="## ${{ steps.version.outputs.version }} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rq-manager-${{ steps.version.outputs.version }}-windows
+          path: rq-manager-${{ steps.version.outputs.version }}-windows.zip
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: RQ Manager ${{ steps.version.outputs.version }}
+          body_path: notes.md
+          files: rq-manager-${{ steps.version.outputs.version }}-windows.zip
+          fail_on_unmatched_files: true

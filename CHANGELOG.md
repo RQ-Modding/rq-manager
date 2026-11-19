@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.0.0 (unreleased)
+
+The first release, a public beta like RQ MOD.
+
+- Installs, updates and removes RQ MOD in a Rance Quest Magnum folder, from the list of releases the
+  docs site publishes (`mods.json`). An update writes only the release's files, removes only the
+  files the last release had and this one does not, keeps every other file under `xsystem4` (the
+  saves) and keeps the values of your `xsystem4\config.json`.
+- Installs, updates, turns off and on and removes the mods of that list. A mod's update keeps the
+  files the mod wrote in its own folder. Turning a mod off moves its folder to `rq-manager\off`.
+- Back to the last version, for RQ MOD and for each mod, after an update or a removal.
+- The rules of each mod's `mod.json`: a newer RQ MOD it needs is installed first, the mods it needs
+  come with it, a mod it conflicts with is turned off, a mod another one needs is not turned off
+  alone. Each of these is asked first.
+- A copy of the save folder offered before a mod that leaves things in the save is installed or
+  removed, in `rq-manager\save-copies`.
+- Mods installed by hand are listed; one of the list can be updated, and a zip unpacked one folder
+  too deep can be moved up.
+- Each download is checked against the list's size and SHA-256 before anything is unpacked; zips
+  with paths outside their folder are refused. Each step writes to a side folder first and keeps a
+  list of its moves, so a step stopped halfway is finished at the next start.
+- Nothing changes while the game, Rance Browser or `rqmod-ctl` runs from that folder.
+- Updates itself from the same list.
+- A command line for scripts and tests (`status`, `install`, `update`, `off`, `on`, `remove`,
+  `restore` and more; `--shot` saves a page of the window as a PNG).
