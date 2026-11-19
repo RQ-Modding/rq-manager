@@ -65,8 +65,10 @@ jobs:
       - name: Package
         run: |
           pkg=rq-manager
-          mkdir -p $pkg/licenses/imgui $pkg/licenses/cimgui
+          mkdir -p $pkg/licenses/imgui $pkg/licenses/cimgui $pkg/licenses/cJSON
           cp build/rq-manager.exe README.md CHANGELOG.md CREDITS.md COPYING $pkg/
+          # cJSON's MIT notice is the comment at the top of its source.
+          sed -n '1,/\*\//p' src/cJSON.c > $pkg/licenses/cJSON/LICENSE
           for l in SDL2 zlib gcc libgcc libstdc++ libwinpthread crt headers; do
             if [ -d /mingw64/share/licenses/$l ]; then cp -r /mingw64/share/licenses/$l $pkg/licenses/; fi
           done
