@@ -326,6 +326,8 @@ void ui_init(const char *game, const char *catalog_source, const char *select, i
 void ui_frame(void);
 bool ui_busy(void);   /* --shot waits until the catalog is read */
 void ui_pick_game(void);
+void ui_click_target(const char *label);   /* --shot --click: the button to find (NULL: none) */
+bool ui_click_spot(float *x, float *y);    /* its centre, once drawn */
 struct game *ui_game(void);
 struct catalog *ui_catalog(void);
 extern float g_scale;

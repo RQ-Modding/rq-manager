@@ -2,7 +2,11 @@
  *
  *   rq-manager [--game DIR] [--catalog URL|FILE] [--scale F]
  *   rq-manager [--game DIR] [--catalog URL|FILE] [--yes] [--no-save-copy] COMMAND [ID...]
- *   rq-manager --shot PAGE FILE.png [--game DIR] [--catalog URL|FILE] [--select ID|progress] [--size WxH] [--scale F]
+ *   rq-manager --shot PAGE FILE.png [--game DIR] [--catalog URL|FILE] [--select ID|progress] [--click LABEL]...
+ *              [--size WxH] [--scale F]
+ *
+ * --click sends a click to the button with that label (a mod tag or a page's button) through
+ * ImGui's own input, in order, before the picture: the window's paths that only a click reaches.
  *
  * The game folder: --game, else the program's own folder or the one above it (a Manager put in the
  * game folder or in its xsystem4), else the last one used, else the window asks. */
@@ -25,6 +29,8 @@ static struct {
 	const char *game, *catalog, *cmd, *shot_page, *shot_path, *select;
 	const char *ids[MAX_MODS];
 	int nids;
+	const char *clicks[16];
+	int nclicks;
 	bool yes, no_save_copy;
 	int w, h;
 	bool size_given;
@@ -46,8 +52,9 @@ static void usage(void)
 	       "    --yes: agree to what a step asks (a dependency, a conflict turned off, RQ MOD first);\n"
 	       "      it copies the save folder first when a mod that stays in the save changes,\n"
 	       "      unless --no-save-copy\n"
-	       "  " APP_EXE " --shot PAGE FILE.png [--game DIR] [--catalog ...] [--select ID|progress] [--size WxH] [--scale F]\n"
-	       "      PAGE: rqmod or mods\n"
+	       "  " APP_EXE " --shot PAGE FILE.png [--game DIR] [--catalog ...] [--select ID|progress] [--click LABEL]...\n"
+	       "               [--size WxH] [--scale F]\n"
+	       "      PAGE: rqmod or mods; --click: a click on the button with that label first, in order\n"
 	       "Exit codes: 0 done, 1 failed, 2 a wrong command line, 3 the step asks first (add --yes).\n");
 }
 
@@ -68,6 +75,12 @@ static void parse_args(int argc, char **argv)
 			A.shot_path = argv[++i];
 		} else if (!strcmp(a, "--select") && i + 1 < argc)
 			A.select = argv[++i];
+		else if (!strcmp(a, "--click") && i + 1 < argc) {
+			if (A.nclicks < (int)(sizeof A.clicks / sizeof A.clicks[0]))
+				A.clicks[A.nclicks++] = argv[++i];
+			else
+				i++;
+		}
 		else if (!strcmp(a, "--size") && i + 1 < argc) {
 			sscanf(argv[++i], "%dx%d", &A.w, &A.h);
 			A.size_given = true;
@@ -450,6 +463,8 @@ static int run_window(void)
 	}
 	int code = 0, frame = 0;
 	bool asked = false;
+	/* --click: find the button (a frame to draw it), move there, press, release, a frame to act. */
+	int click = 0, click_step = 0, click_wait = 0, shot_from = 0;
 	for (bool run = true; run; frame++) {
 		SDL_Event ev;
 		while (SDL_PollEvent(&ev)) {
@@ -477,6 +492,34 @@ static int run_window(void)
 		}
 		ImGui_ImplOpenGL3_NewFrame();
 		ImGui_ImplSDL2_NewFrame();
+		if (fbo && click < A.nclicks && frame > 40 && !ui_busy()) {
+			float x, y;
+			if (click_step == 0) {
+				ui_click_target(A.clicks[click]);
+				click_step = 1;
+				click_wait = 0;
+			} else if (click_step == 1) {
+				if (ui_click_spot(&x, &y)) {
+					ImGuiIO_AddMousePosEvent(io, x, y);
+					click_step = 2;
+				} else if (++click_wait > 60) {
+					fprintf(stderr, APP_EXE ": --click: no button \"%s\" on the page\n", A.clicks[click]);
+					code = 1;
+					run = false;
+				}
+			} else if (click_step == 2) {
+				ImGuiIO_AddMouseButtonEvent(io, ImGuiMouseButton_Left, true);
+				click_step = 3;
+			} else if (click_step == 3) {
+				ImGuiIO_AddMouseButtonEvent(io, ImGuiMouseButton_Left, false);
+				click_step = 4;
+			} else {
+				ui_click_target(NULL);
+				click_step = 0;
+				if (++click == A.nclicks)
+					shot_from = frame + 5;
+			}
+		}
 		igNewFrame();
 		ui_frame();
 		igRender();
@@ -487,7 +530,9 @@ static int run_window(void)
 		glClear(GL_COLOR_BUFFER_BIT);
 		ImGui_ImplOpenGL3_RenderDrawData(igGetDrawData());
 		if (fbo) {
-			if ((frame > 40 && !ui_busy()) || frame > 3000) {
+			if (code)
+				run = false;
+			else if ((frame > 40 && !ui_busy() && click == A.nclicks && frame >= shot_from) || frame > 3000) {
 				code = shot_save(A.w, A.h, A.shot_path) ? 0 : 1;
 				if (code)
 					fprintf(stderr, APP_EXE ": could not write %s\n", A.shot_path);
@@ -524,8 +569,11 @@ int main(int argc, char **argv)
 		LocalFree(wargv);
 	}
 	parse_args(argc, u8);
-	if (A.shot_path || A.cmd)
+	if (A.shot_path || A.cmd) {
 		win_attach_console();
+		/* A failed check (an ImGui assert) prints and ends the run instead of waiting on a dialog. */
+		_set_error_mode(_OUT_TO_STDERR);
+	}
 	win_init();
 	self_update_cleanup();
 	if (A.cmd && !A.shot_path)

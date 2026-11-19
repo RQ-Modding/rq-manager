@@ -24,4 +24,5 @@ The first release, a public beta like RQ MOD.
 - Nothing changes while the game, Rance Browser or `rqmod-ctl` runs from that folder.
 - Updates itself from the same list.
 - A command line for scripts and tests (`status`, `install`, `update`, `off`, `on`, `remove`,
-  `restore` and more; `--shot` saves a page of the window as a PNG).
+  `restore` and more; `--shot` saves a page of the window as a PNG, after the clicks `--click`
+  names).

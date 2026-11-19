@@ -149,11 +149,41 @@ static const ImVec4_c GREEN = { 0.45f, 0.85f, 0.45f, 1 }, YELLOW = { 1.0f, 0.82f
                       RED = { 1.0f, 0.45f, 0.40f, 1 }, ORANGE = { 1.0f, 0.62f, 0.30f, 1 },
                       DIM = { 0.62f, 0.62f, 0.66f, 1 }, BLUE = { 0.55f, 0.75f, 1.0f, 1 };
 
+/* --shot --click LABEL: where the button with that label was last drawn, for the clicks main.c sends. */
+static const char *click_label;
+static bool click_found;
+static ImVec2_c click_at;
+
+void ui_click_target(const char *label)
+{
+	click_label = label;
+	click_found = false;
+}
+
+bool ui_click_spot(float *x, float *y)
+{
+	if (!click_found)
+		return false;
+	*x = click_at.x;
+	*y = click_at.y;
+	return true;
+}
+
+static void click_spot(const char *label)
+{
+	if (!click_label || strcmp(click_label, label))
+		return;
+	ImVec2_c a = igGetItemRectMin(), b = igGetItemRectMax();
+	click_at = v2((a.x + b.x) / 2, (a.y + b.y) / 2);
+	click_found = true;
+}
+
 static bool button(const char *label, bool enabled, const char *tip)
 {
 	igBeginDisabled(!enabled);
 	bool hit = igButton(label, v2(0, 0));
 	igEndDisabled();
+	click_spot(label);
 	if (tip && igIsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
 		igSetTooltip("%s", tip);
 	return hit && enabled;
@@ -700,11 +730,14 @@ static void page_mods(void)
 		else
 			used = 0;
 		used += w + S(4);
-		if (tag_on[t])
+		/* The pop follows what was pushed, not the state the click just changed. */
+		bool on = tag_on[t];
+		if (on)
 			igPushStyleColor_Vec4(ImGuiCol_Button, *igGetStyleColorVec4(ImGuiCol_ButtonActive));
 		if (igSmallButton(all_tags[t]))
 			tag_on[t] = !tag_on[t];
-		if (tag_on[t])
+		click_spot(all_tags[t]);
+		if (on)
 			igPopStyleColor(1);
 	}
 	igSpacing();

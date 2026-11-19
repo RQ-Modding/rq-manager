@@ -82,8 +82,12 @@ rq-manager [--game DIR] [--catalog URL|FILE] [--yes] [--no-save-copy] COMMAND [I
     install ID... | update ID... | update-all
     off ID... | on ID... | remove ID... | restore ID|rqmod | fix FOLDER
     update-manager
-rq-manager --shot PAGE FILE.png [--game DIR] [--select ID|progress] [--size WxH] [--scale F]
+rq-manager --shot PAGE FILE.png [--game DIR] [--select ID|progress] [--click LABEL]... [--size WxH] [--scale F]
 ```
+
+`--click` clicks the button with that label (a mod tag, a page's button) before the picture, in
+order, through the window's own input: tests reach what only a click reaches. With `--shot` or a
+command, an internal error is printed and ends the run instead of opening a dialog.
 
 A step that would ask a question in the window (a mod brought in, another turned off, the save
 copy) ends with exit code 3 and the question; `--yes` answers yes. Exit codes: 0 done, 1 failed,
