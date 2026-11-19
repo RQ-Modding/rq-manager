@@ -51,6 +51,18 @@ const char *req_name(enum req r)
 	}
 }
 
+/* The line after a step that went well. The game never runs during a step (the Manager waits for
+ * it to close), so it says how to start it, not to start it again. */
+const char *plan_after(enum req r)
+{
+	switch (r) {
+	case REQ_RQMOD_INSTALL:
+	case REQ_RQMOD_RESTORE: return "Play (or xsystem4\\xsystem4.exe) starts the game with RQ MOD.";
+	case REQ_RQMOD_REMOVE: return "RanceQuest.exe starts the game without RQ MOD, as before.";
+	default: return "The game loads the mods as they are now the next time you start it.";
+	}
+}
+
 /* ================================================================ planning ================ */
 
 struct ctx {
@@ -710,7 +722,9 @@ static bool download(const struct download *d, char *path, size_t n, struct prog
 	mgr_path(path, n, G_DIR, rel);
 	char size[32];
 	step_what("Downloading %s (%s)", d->name, human_size(d->size, size, sizeof size));
-	say("Downloading %s", d->url);
+	char host[200];
+	say("Downloading %s (%s) from %s.", d->name, size, url_host(d->url, host, sizeof host));
+	log_note("From %s", d->url);
 	if (!net_get(d->url, NULL, NULL, path, pr))
 		return false;
 	int64_t got = fs_size(path);
@@ -1525,7 +1539,7 @@ bool plan_run(const struct plan *p, const struct game *g, const struct catalog *
 			fs_remove_tree(dl);
 	}
 	if (ok)
-		say("Done. Start the game again for the change to load.");
+		say("Done. %s", plan_after(p->req));
 	else
 		say("Stopped: %s", last_error());
 	return ok;
@@ -1548,7 +1562,10 @@ bool self_update(const struct catalog *c, struct progress *pr, const char *game)
 	if (!app_data_path(zpath, sizeof zpath, rel))
 		return false;
 	step_what("Downloading RQ Manager %s", m->version);
-	say("Downloading %s", m->zip.url);
+	char size[32], host[200];
+	say("Downloading %s (%s) from %s.", m->zip.name, human_size(m->zip.size, size, sizeof size),
+	    url_host(m->zip.url, host, sizeof host));
+	log_note("From %s", m->zip.url);
 	if (!net_get(m->zip.url, NULL, NULL, zpath, pr))
 		return false;
 	char sha[65];

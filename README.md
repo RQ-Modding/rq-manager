@@ -86,8 +86,10 @@ rq-manager --shot PAGE FILE.png [--game DIR] [--select ID|progress] [--click LAB
 ```
 
 `--click` clicks the button with that label (a mod tag, a page's button) before the picture, in
-order, through the window's own input: tests reach what only a click reaches. With `--shot` or a
-command, an internal error is printed and ends the run instead of opening a dialog.
+order, through the window's own input: tests reach what only a click reaches. `--shot` ends with a
+line of JSON on stdout: the game folder the window holds, RQ MOD's version there and the last step's
+report. With `--shot` or a command, an internal error is printed and ends the run instead of
+opening a dialog.
 
 A step that would ask a question in the window (a mod brought in, another turned off, the save
 copy) ends with exit code 3 and the question; `--yes` answers yes. Exit codes: 0 done, 1 failed,

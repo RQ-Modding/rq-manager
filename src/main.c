@@ -536,6 +536,10 @@ static int run_window(void)
 				code = shot_save(A.w, A.h, A.shot_path) ? 0 : 1;
 				if (code)
 					fprintf(stderr, APP_EXE ": could not write %s\n", A.shot_path);
+				char *state = ui_shot_state();
+				printf("%s\n", state);
+				fflush(stdout);
+				cJSON_free(state);
 				run = false;
 			}
 			p_bind_fb(GL_FRAMEBUFFER, 0);

@@ -165,6 +165,21 @@ const char *human_size(int64_t bytes, char *buf, size_t n)
 	return buf;
 }
 
+const char *url_host(const char *url, char *buf, size_t n)
+{
+	const char *s = starts_with(url, "https://") ? url + 8 : starts_with(url, "http://") ? url + 7 : NULL;
+	if (!s) {
+		scopy(buf, n, "a file on disk");
+		return buf;
+	}
+	size_t len = strcspn(s, "/?#");
+	if (len >= n)
+		len = n - 1;
+	memcpy(buf, s, len);
+	buf[len] = 0;
+	return buf;
+}
+
 void strs_add(struct strs *s, const char *str)
 {
 	if (s->n == s->cap) {
@@ -300,6 +315,23 @@ void say_error(const char *fmt, ...)
 const char *last_error(void)
 {
 	return error_text;
+}
+
+void log_note(const char *fmt, ...)
+{
+	char line[2048];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(line, sizeof line, fmt, ap);
+	va_end(ap);
+	lock();
+	if (log_file) {
+		char t[32];
+		stamp(t, sizeof t, false);
+		fprintf(log_file, "%s %s\r\n", t, line);
+		fflush(log_file);
+	}
+	unlock();
 }
 
 void report_clear(void)

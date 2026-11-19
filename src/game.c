@@ -318,8 +318,11 @@ const struct inst_mod *game_mod(const struct game *g, const char *id)
 	return off;
 }
 
-void game_scan(struct game *g, const char *dir)
+void game_scan(struct game *g, const char *dir_in)
 {
+	/* dir_in may be g->dir itself (a scan again after a step): copied before g is cleared. */
+	char dir[PATHN];
+	scopy(dir, sizeof dir, dir_in);
 	memset(g, 0, sizeof *g);
 	wchar_t *w = wide(dir), full[PATHN];
 	DWORD n = GetFullPathNameW(w, PATHN, full, NULL);

@@ -56,6 +56,7 @@ int version_cmp(const char *a, const char *b);   /* <0, 0, >0 */
 bool id_ok(const char *id);                      /* lowercase letters, digits, - and _ */
 void stamp(char *out, size_t n, bool for_file);  /* 2026-11-19 14:05:09, or 2026-11-19 140509 */
 const char *human_size(int64_t bytes, char *buf, size_t n);
+const char *url_host(const char *url, char *buf, size_t n);   /* "github.com", or "a file on disk" */
 struct cJSON *json_parse(const void *text);
 
 /* A list of strings that grows. */
@@ -74,6 +75,7 @@ void log_close(void);
 void say(const char *fmt, ...);        /* a line of the report, the log, and stdout on the command line */
 void say_error(const char *fmt, ...);  /* the same, marked as an error, and kept as the step's error */
 const char *last_error(void);
+void log_note(const char *fmt, ...);   /* a line of the log only (a URL the report names by its host) */
 void report_clear(void);
 char *report_text(void);               /* a copy of the report so far */
 extern bool g_cli;                     /* the command line: say() prints */
@@ -284,6 +286,7 @@ bool finish_interrupted(const char *game, char *what, size_t n);   /* runs a jou
 bool self_update(const struct catalog *c, struct progress *pr, const char *game);
 void self_update_cleanup(void);
 const char *req_name(enum req r);
+const char *plan_after(enum req r);   /* the line after a step that went well */
 
 /* What the step's thread shows the window. */
 struct step {
@@ -328,6 +331,7 @@ bool ui_busy(void);   /* --shot waits until the catalog is read */
 void ui_pick_game(void);
 void ui_click_target(const char *label);   /* --shot --click: the button to find (NULL: none) */
 bool ui_click_spot(float *x, float *y);    /* its centre, once drawn */
+char *ui_shot_state(void);                  /* --shot's last line: the folder held, RQ MOD, the report (JSON) */
 struct game *ui_game(void);
 struct catalog *ui_catalog(void);
 extern float g_scale;

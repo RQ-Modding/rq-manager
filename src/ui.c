@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cJSON.h"
 #include "manager.h"
 #include "gui.h"
 
@@ -167,6 +168,20 @@ bool ui_click_spot(float *x, float *y)
 	*x = click_at.x;
 	*y = click_at.y;
 	return true;
+}
+
+/* --shot: what the window ends on, for tests (one JSON line on stdout): the game folder it holds,
+ * RQ MOD's version there, and the last step's report. */
+char *ui_shot_state(void)
+{
+	cJSON *o = cJSON_CreateObject();
+	cJSON_AddStringToObject(o, "game", G.dir);
+	cJSON_AddStringToObject(o, "rqmod", G.rqmod ? G.rqmod_version : "");
+	cJSON_AddStringToObject(o, "report", report ? report : "");
+	cJSON_AddBoolToObject(o, "report_ok", report && report_ok);
+	char *s = cJSON_PrintUnformatted(o);
+	cJSON_Delete(o);
+	return s;
 }
 
 static void click_spot(const char *label)
@@ -761,6 +776,7 @@ static void page_mods(void)
 			bool sel = !strcmp(selected, key);
 			if (igSelectable_Bool(r->name, sel, ImGuiSelectableFlags_SpanAllColumns, v2(0, 0)))
 				scopy(selected, sizeof selected, key);
+			click_spot(r->name);
 			igPopID();
 			igTableNextColumn();
 			igTextColored(DIM, "%s", r->im ? r->im->version : "");
@@ -804,8 +820,11 @@ static void ask_window(void)
 	igTextColored(v4(1, 1, 1, 1), "%s", P.title);
 	igSeparator();
 	igPushTextWrapPos(S(600));
-	for (int i = 0; i < P.lines.n; i++)
-		igBulletText("%s", P.lines.v[i]);
+	/* igBullet and then the text: BulletText does not wrap, and a line with a path ran out of the box. */
+	for (int i = 0; i < P.lines.n; i++) {
+		igBullet();
+		igTextUnformatted(P.lines.v[i], NULL);
+	}
 	if (P.asks.n) {
 		igSpacing();
 		igTextColored(YELLOW, "Also:");
@@ -829,13 +848,18 @@ static void ask_window(void)
 	igPopTextWrapPos();
 	igSpacing();
 	if (!P.errors.n) {
-		if (igButton("Go ahead", v2(S(120), 0))) {
+		bool go = igButton("Go ahead", v2(S(120), 0));
+		click_spot("Go ahead");
+		if (go) {
 			igCloseCurrentPopup();
 			start_job(JOB_PLAN);
 		}
 		igSameLine(0, S(8));
 	}
-	if (igButton(P.errors.n ? "Close" : "Cancel", v2(S(120), 0)))
+	const char *close = P.errors.n ? "Close" : "Cancel";
+	bool closed = igButton(close, v2(S(120), 0));
+	click_spot(close);
+	if (closed)
 		igCloseCurrentPopup();
 	igEndPopup();
 }
@@ -884,7 +908,7 @@ static void report_window(void)
 		return;
 	igTextColored(report_ok ? GREEN : RED, report_ok ? "Done" : "Stopped");
 	if (report_ok)
-		igTextColored(DIM, "Start the game again for the change to load.");
+		igTextColored(DIM, "%s", plan_after(P.req));
 	igBeginChild_Str("text", v2(0, -igGetFrameHeightWithSpacing() - S(6)), ImGuiChildFlags_Borders, ImGuiWindowFlags_None);
 	igPushTextWrapPos(0);
 	igTextUnformatted(report ? report : "", NULL);
@@ -893,7 +917,9 @@ static void report_window(void)
 	if (igButton("Copy", v2(S(100), 0)))
 		igSetClipboardText(report ? report : "");
 	igSameLine(0, S(8));
-	if (igButton("Close", v2(S(100), 0)))
+	bool closed = igButton("Close", v2(S(100), 0));
+	click_spot("Close");
+	if (closed)
 		igCloseCurrentPopup();
 	igEndPopup();
 }
