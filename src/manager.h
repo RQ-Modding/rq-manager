@@ -29,6 +29,7 @@
 #define MANAGER_VERSION_W WIDEN(MANAGER_VERSION)
 #define APP_NAME "RQ Manager"
 #define APP_EXE "rq-manager"
+#define MANAGER_ZIP_DIR "RQ Manager"   /* the release zip's one folder */
 
 #define CATALOG_URL "https://rq-modding.github.io/rq-modding-docs/mods.json"
 #define CATALOG_FORMAT 1

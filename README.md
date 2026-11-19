@@ -11,16 +11,18 @@ It is for Windows, like RQ MOD. RQ MOD is a public beta, and so is the Manager.
 
 Download `rq-manager-<version>-windows.zip` from the
 [releases](https://github.com/RQ-Modding/rq-manager/releases), or from the
-[Download page](https://rq-modding.github.io/rq-modding-docs/download), and unzip it anywhere: your
-game folder is a good place. It is one program, `rq-manager.exe`, with nothing to install.
+[Download page](https://rq-modding.github.io/rq-modding-docs/download), and unzip it into your game
+folder (the one with `RanceQuest.exe`): it makes a folder `RQ Manager` there, with `rq-manager.exe`
+in it. Anywhere else works too. It is one program, with nothing to install.
 
 When a newer RQ Manager is out, a bar at the top of its window offers it; one click and it starts
 again as the new version.
 
 ## Using it
 
-1. Start `rq-manager.exe`. Put in the game folder (or in its `xsystem4`), it finds the game at once;
-   otherwise it asks for the folder that holds `RanceQuest.ain`.
+1. Start `rq-manager.exe`. In a folder of the game folder (as the zip makes it), in the game folder
+   itself or in its `xsystem4`, it finds the game at once; otherwise it asks for the folder that
+   holds `RanceQuest.ain`.
 2. **RQ MOD** page: **Install RQ MOD**. Then **Play** starts the game with RQ MOD.
 3. **Mods** page: pick a mod and **Install**. A mod that needs another one, or a newer RQ MOD, says
    so and brings it in the same step. Two mods that do not work together are never on together.

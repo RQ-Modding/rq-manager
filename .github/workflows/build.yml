@@ -64,17 +64,20 @@ jobs:
 
       - name: Package
         run: |
-          pkg=rq-manager
-          mkdir -p $pkg/licenses/imgui $pkg/licenses/cimgui $pkg/licenses/cJSON
-          cp build/rq-manager.exe README.md CHANGELOG.md CREDITS.md COPYING $pkg/
+          # Everything in one folder, "RQ Manager": unzipped into the game folder, it keeps the
+          # README, the licenses and the rest out of the game's own files (the Manager finds the
+          # game in the folder above its own).
+          pkg="RQ Manager"
+          mkdir -p "$pkg/licenses/imgui" "$pkg/licenses/cimgui" "$pkg/licenses/cJSON"
+          cp build/rq-manager.exe README.md CHANGELOG.md CREDITS.md COPYING "$pkg/"
           # cJSON's MIT notice is the comment at the top of its source.
-          sed -n '1,/\*\//p' src/cJSON.c > $pkg/licenses/cJSON/LICENSE
+          sed -n '1,/\*\//p' src/cJSON.c > "$pkg/licenses/cJSON/LICENSE"
           for l in SDL2 zlib gcc libgcc libstdc++ libwinpthread crt headers; do
-            if [ -d /mingw64/share/licenses/$l ]; then cp -r /mingw64/share/licenses/$l $pkg/licenses/; fi
+            if [ -d /mingw64/share/licenses/$l ]; then cp -r /mingw64/share/licenses/$l "$pkg/licenses/"; fi
           done
-          cp third_party/cimgui/imgui/LICENSE.txt $pkg/licenses/imgui/
-          cp third_party/cimgui/LICENSE $pkg/licenses/cimgui/
-          cd $pkg && zip -r -9 ../rq-manager-${{ steps.version.outputs.version }}-windows.zip . && cd ..
+          cp third_party/cimgui/imgui/LICENSE.txt "$pkg/licenses/imgui/"
+          cp third_party/cimgui/LICENSE "$pkg/licenses/cimgui/"
+          zip -r -9 rq-manager-${{ steps.version.outputs.version }}-windows.zip "$pkg"
           # The release's text: this version's section of CHANGELOG.md.
           awk -v v="## ${{ steps.version.outputs.version }} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
 

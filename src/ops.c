@@ -1577,7 +1577,10 @@ bool self_update(const struct catalog *c, struct progress *pr, const char *game)
 	struct zip z;
 	if (!zip_open(&z, zpath))
 		return false;
-	int i = zip_find(&z, APP_EXE ".exe");
+	/* The release zip holds it in its folder "RQ Manager"; at the root is taken too. */
+	int i = zip_find(&z, MANAGER_ZIP_DIR "/" APP_EXE ".exe");
+	if (i < 0)
+		i = zip_find(&z, APP_EXE ".exe");
 	size_t n = 0;
 	uint8_t *data = i >= 0 ? zip_read(&z, i, &n) : NULL;
 	zip_close(&z);
