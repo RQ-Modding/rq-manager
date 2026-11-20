@@ -1,5 +1,5 @@
 # RQ Manager: installs, updates, turns off and removes RQ MOD and the mods of its catalog in a
-# Rance Quest Magnum folder. Built on Windows with MSYS2 MINGW64; see README.md.
+# Rance Quest Magnum folder. Built on Windows with MSYS2 UCRT64; see README.md.
 #
 #   meson setup build --buildtype=release && ninja -C build
 project('rq-manager', 'c', 'cpp',

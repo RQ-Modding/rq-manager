@@ -102,10 +102,10 @@ zips on disk. It is for testing.
 
 ## Building
 
-On Windows with [MSYS2](https://www.msys2.org/), in its MINGW64 shell:
+On Windows with [MSYS2](https://www.msys2.org/), in its UCRT64 shell:
 
 ```
-pacman -S --needed base-devel mingw-w64-x86_64-gcc mingw-w64-x86_64-meson mingw-w64-x86_64-pkg-config mingw-w64-x86_64-SDL2 mingw-w64-x86_64-zlib
+pacman -S --needed base-devel mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-pkg-config mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-zlib
 meson setup build --buildtype=release
 ninja -C build
 ```

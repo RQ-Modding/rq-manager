@@ -28,15 +28,17 @@ jobs:
       - name: Setup MSYS2
         uses: msys2/setup-msys2@v2
         with:
+          # UCRT64: MSYS2 deprecated MINGW64 (the old msvcrt.dll runtime) and drops packages from it.
+          msystem: UCRT64
           update: true
           install: >-
             base-devel
             zip
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-meson
-            mingw-w64-x86_64-pkg-config
-            mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-zlib
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-zlib
 
       - name: Version
         id: version
@@ -73,7 +75,7 @@ jobs:
           # cJSON's MIT notice is the comment at the top of its source.
           sed -n '1,/\*\//p' src/cJSON.c > "$pkg/licenses/cJSON/LICENSE"
           for l in SDL2 zlib gcc libgcc libstdc++ libwinpthread crt headers; do
-            if [ -d /mingw64/share/licenses/$l ]; then cp -r /mingw64/share/licenses/$l "$pkg/licenses/"; fi
+            if [ -d /ucrt64/share/licenses/$l ]; then cp -r /ucrt64/share/licenses/$l "$pkg/licenses/"; fi
           done
           cp third_party/cimgui/imgui/LICENSE.txt "$pkg/licenses/imgui/"
           cp third_party/cimgui/LICENSE "$pkg/licenses/cimgui/"
