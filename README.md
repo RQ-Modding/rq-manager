@@ -51,6 +51,8 @@ What each button does:
 - **The game's own files** are never touched.
 - **A step stopped halfway** (the PC turned off, no network) is finished the next time the Manager
   starts: each step writes to a side folder first and keeps a list of its moves until the end.
+- **One Manager at a time** changes a game folder: a second one (another window, a script) changes
+  nothing there until the first has finished its step.
 
 It downloads only over HTTPS, only from GitHub, and only the files the list names, each checked
 before anything is unpacked.
@@ -66,6 +68,7 @@ In the game folder, beside `mods`:
 | `backup\` | The last version of RQ MOD and of each mod, for Back to the last version |
 | `save-copies\` | The copies of the save folder it made; it never deletes them |
 | `rq-manager.log` | What it did, to attach to a bug report |
+| `busy` | Only while a Manager changes the folder; gone when it ends |
 
 Its own settings (the game folders it was used on) are in `%LOCALAPPDATA%\RQ Manager`.
 

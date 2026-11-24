@@ -223,6 +223,7 @@ struct game {
 	char save_home[PATHN];   /* the folder that holds the saves (...\Rance Quest) */
 	char interrupted[400];   /* a step finished at this scan, after it was stopped, or why it could not be */
 	bool stuck;              /* its pending.json could not be run: nothing else runs */
+	bool busy;               /* another RQ Manager is changing the folder (it holds rq-manager\busy) */
 };
 struct cJSON;
 struct cJSON *state_load(const char *game);   /* {"format":1,"engine":{...}|null,"mods":{...}} */
@@ -234,6 +235,13 @@ void game_scan(struct game *g, const char *dir);
 const struct inst_mod *game_mod(const struct game *g, const char *id);
 const struct backup *game_backup(const struct game *g, const char *id);
 void mgr_path(char *out, size_t n, const char *game, const char *rel);   /* <game>\rq-manager\rel */
+/* One Manager at a time changes a folder: rq-manager\busy, held with no sharing while a step (or the
+ * journal of a stopped one) runs, deleted as it is let go or as the process ends. */
+enum folder_lock { LOCK_TAKEN, LOCK_MINE, LOCK_OTHER, LOCK_FAILED };
+enum folder_lock folder_try(const char *game, void **h);   /* LOCK_TAKEN: *h open until folder_release */
+void folder_release(void *h);
+bool folder_hold(const char *game);   /* for a step: held until folder_let_go; false, said why, if not */
+void folder_let_go(void);
 void save_home(const char *game, char *out, size_t n);
 bool rqmod_version_from_lua(const char *game, char *out, size_t n);
 

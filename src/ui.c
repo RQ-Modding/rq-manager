@@ -92,6 +92,21 @@ static void rescan(void)
 		game_scan(&G, G.dir);
 }
 
+/* While another Manager changes the folder, it is looked at again each second, so its end shows
+ * here (and a step it left stopped is finished by the scan). */
+static void look_again(void)
+{
+	static double next;
+	if (!G.busy || job != JOB_NONE || igGetTime() < next)
+		return;
+	next = igGetTime() + 1;
+	void *h;
+	enum folder_lock l = folder_try(G.dir, &h);
+	folder_release(h);
+	if (l != LOCK_OTHER)
+		rescan();
+}
+
 static void finish_job(void)
 {
 	if (job_thread) {
@@ -206,7 +221,7 @@ static bool button(const char *label, bool enabled, const char *tip)
 
 static bool can_change(void)
 {
-	return G.ok && G.writable && !G.running[0] && job == JOB_NONE;
+	return G.ok && G.writable && !G.running[0] && !G.busy && job == JOB_NONE;
 }
 
 static const char *why_not(void)
@@ -220,6 +235,8 @@ static const char *why_not(void)
 		snprintf(buf, sizeof buf, "%s runs from this folder: close it first.", G.running);
 		return buf;
 	}
+	if (G.busy)
+		return "Another RQ Manager is changing this folder: wait for it to finish.";
 	return NULL;
 }
 
@@ -463,6 +480,8 @@ static void page_rqmod(void)
 			              "move the game to a folder of yours (such as C:\\Games) and pick it again.");
 		if (G.running[0])
 			igTextColored(ORANGE, "%s runs from this folder: close it before changing anything.", G.running);
+		if (G.busy)
+			igTextColored(ORANGE, "Another RQ Manager is changing this folder: this one waits for it to finish.");
 	}
 	if (button("Change folder...", job == JOB_NONE, NULL))
 		ui_pick_game();
@@ -942,6 +961,7 @@ void ui_frame(void)
 {
 	if (job != JOB_NONE && S.done)
 		finish_job();
+	look_again();
 	ImGuiIO *io = igGetIO_Nil();
 	igSetNextWindowPos(v2(0, 0), ImGuiCond_Always, v2(0, 0));
 	igSetNextWindowSize(io->DisplaySize, ImGuiCond_Always);

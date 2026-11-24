@@ -107,6 +107,90 @@ static bool writable(const char *dir)
 	return ok && put == 2;
 }
 
+/* ---- one Manager at a time in a folder ---- */
+
+/* rq-manager\busy, held with no sharing by the Manager that changes the folder: a step, or the
+ * journal of one that was stopped. Windows deletes it as its handle closes, and closes that as the
+ * process ends however it ends, so none is left behind. Another Manager neither runs a step in the
+ * folder nor finishes the journal that step is writing, which it would take for a stopped one. */
+static struct {
+	HANDLE h;
+	DWORD thread;
+	int depth;
+	char dir[PATHN];
+} held = { INVALID_HANDLE_VALUE, 0, 0, "" };
+
+enum folder_lock folder_try(const char *game, void **h)
+{
+	*h = INVALID_HANDLE_VALUE;
+	lock();
+	bool here = held.h != INVALID_HANDLE_VALUE && !_stricmp(held.dir, game);
+	bool mine = here && held.thread == GetCurrentThreadId();
+	unlock();
+	if (here)
+		return mine ? LOCK_MINE : LOCK_OTHER;
+	char p[PATHN];
+	mgr_path(p, sizeof p, game, "busy");
+	wchar_t *w = wide(p);
+	HANDLE f = CreateFileW(w, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+	DWORD e = GetLastError();
+	free(w);
+	if (f != INVALID_HANDLE_VALUE) {
+		*h = f;
+		return LOCK_TAKEN;
+	}
+	SetLastError(e);
+	return e == ERROR_SHARING_VIOLATION ? LOCK_OTHER : LOCK_FAILED;
+}
+
+void folder_release(void *h)
+{
+	if (h != INVALID_HANDLE_VALUE)
+		CloseHandle(h);
+}
+
+bool folder_hold(const char *game)
+{
+	void *h = INVALID_HANDLE_VALUE;
+	enum folder_lock l = LOCK_FAILED;
+	DWORD e = 0;
+	/* Another Manager's scan holds it for a moment, which is waited out; its step is not. */
+	for (int i = 0; i < 40; i++) {
+		l = folder_try(game, &h);
+		if (l == LOCK_TAKEN || l == LOCK_MINE)
+			break;
+		e = GetLastError();
+		Sleep(50);
+	}
+	lock();
+	if (l == LOCK_MINE) {
+		held.depth++;
+	} else if (l == LOCK_TAKEN) {
+		held.h = h;
+		held.thread = GetCurrentThreadId();
+		held.depth = 1;
+		scopy(held.dir, sizeof held.dir, game);
+	}
+	unlock();
+	if (l == LOCK_OTHER)
+		say_error("Another RQ Manager is changing this folder: wait for it to finish, then try again.");
+	else if (l == LOCK_FAILED)
+		say_error("Could not write rq-manager\\busy in this folder: error %lu.", (unsigned long)e);
+	return l == LOCK_TAKEN || l == LOCK_MINE;
+}
+
+void folder_let_go(void)
+{
+	lock();
+	if (held.h != INVALID_HANDLE_VALUE && held.thread == GetCurrentThreadId() && --held.depth <= 0) {
+		CloseHandle(held.h);
+		held.h = INVALID_HANDLE_VALUE;
+		held.depth = 0;
+		held.dir[0] = 0;
+	}
+	unlock();
+}
+
 /* The line rq.version = "x.y.z" of lua\rq.lua. */
 bool rqmod_version_from_lua(const char *game, char *out, size_t n)
 {
@@ -347,17 +431,23 @@ void game_scan(struct game *g, const char *dir_in)
 
 	char pending[PATHN];
 	mgr_path(pending, sizeof pending, g->dir, "pending.json");
-	if (g->writable && !g->running[0] && fs_is_file(pending)) {
-		log_open(g->dir);
-		char what[200] = "";
-		if (finish_interrupted(g->dir, what, sizeof what)) {
-			snprintf(g->interrupted, sizeof g->interrupted, "A step that was stopped halfway was finished: %s.", what[0] ? what : "?");
-		} else {
-			g->stuck = true;
-			snprintf(g->interrupted, sizeof g->interrupted, "A step that was stopped halfway (%s) could not be finished: %s "
-			         "Nothing else runs until it is: start the Manager again, or delete rq-manager\\pending.json if that "
-			         "step is not needed any more.", what[0] ? what : "?", last_error());
+	if (g->writable && !g->running[0]) {
+		/* Another Manager's step: the journal it is writing is not a stopped one to finish. */
+		void *h;
+		g->busy = folder_try(g->dir, &h) == LOCK_OTHER;
+		if (!g->busy && fs_is_file(pending)) {
+			log_open(g->dir);
+			char what[200] = "";
+			if (finish_interrupted(g->dir, what, sizeof what)) {
+				snprintf(g->interrupted, sizeof g->interrupted, "A step that was stopped halfway was finished: %s.", what[0] ? what : "?");
+			} else {
+				g->stuck = true;
+				snprintf(g->interrupted, sizeof g->interrupted, "A step that was stopped halfway (%s) could not be finished: %s "
+				         "Nothing else runs until it is: start the Manager again, or delete rq-manager\\pending.json if that "
+				         "step is not needed any more.", what[0] ? what : "?", last_error());
+			}
 		}
+		folder_release(h);
 	}
 
 	cJSON *st = state_load(g->dir);

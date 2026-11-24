@@ -1504,9 +1504,13 @@ bool plan_run(const struct plan *p, const struct game *g, const struct catalog *
 			say_error("%s", p->errors.v[i]);
 		return false;
 	}
+	/* Held from the first look at the folder to the step's end. */
+	if (!folder_hold(g->dir))
+		return false;
 	game_scan(&cur, g->dir);
 	if (cur.running[0]) {
 		say_error("%s runs from this folder: close it first.", cur.running);
+		folder_let_go();
 		return false;
 	}
 	bool ok = true;
@@ -1538,6 +1542,7 @@ bool plan_run(const struct plan *p, const struct game *g, const struct catalog *
 		if (fs_is_dir(dl) && fs_dir_empty(dl))
 			fs_remove_tree(dl);
 	}
+	folder_let_go();
 	if (ok)
 		say("Done. %s", plan_after(p->req));
 	else

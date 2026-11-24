@@ -215,6 +215,8 @@ static int cmd_status(void)
 	}
 	if (GC.interrupted[0])
 		cJSON_AddStringToObject(o, "interrupted", GC.interrupted);
+	if (GC.busy)
+		cJSON_AddBoolToObject(o, "busy", true);
 	char *text = cJSON_Print(o);
 	printf("%s\n", text);
 	free(text);

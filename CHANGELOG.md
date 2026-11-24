@@ -2,8 +2,16 @@
 
 ## 1.0.1 (not released)
 
-No change in what it does: the first release that 1.0.0 updates itself to.
+The first release that 1.0.0 updates itself to.
 
+- **One Manager at a time in a game folder.** Two Managers started on the same folder (two windows,
+  or a script that does not wait for the first) could break the install: the second took the step
+  the first was in the middle of for one that had stopped halfway, and finished it again under it.
+  Now the Manager that changes a folder holds `rq-manager\busy` (Windows deletes it when the
+  Manager ends, however it ends); another one waits a moment, then refuses its step with "Another
+  RQ Manager is changing this folder", says so above its pages (`"busy": true` in `status`), and
+  looks again each second, so it carries on once the first is done. A step that is really stopped
+  halfway is still finished at the next start.
 - Built with MSYS2's UCRT64 in place of MINGW64: the exe uses Windows' Universal C Runtime
   (`ucrtbase.dll`), which Windows 10 and 11 have (Windows 7 and 8.1 with Microsoft's update for it).
 
