@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (not released)
+
+No change in what it does: the first release that 1.0.0 updates itself to.
+
+- Built with MSYS2's UCRT64 in place of MINGW64: the exe uses Windows' Universal C Runtime
+  (`ucrtbase.dll`), which Windows 10 and 11 have (Windows 7 and 8.1 with Microsoft's update for it).
+
 ## 1.0.0 (2026-11-19)
 
 The first release, a public beta like RQ MOD.
