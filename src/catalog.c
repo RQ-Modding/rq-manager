@@ -5,9 +5,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "cJSON.h"
 #include "manager.h"
+
+bool g_offline;
 
 const char *const all_tags[] = { "characters", "skills", "items", "battle", "dungeons", "quests",
                                  "shops", "interface", "modes", "saves", "fixes", NULL };
@@ -196,7 +199,7 @@ bool catalog_load(struct catalog *c, const char *source)
 		return ok;
 	}
 	scopy(c->source, sizeof c->source, CATALOG_URL);
-	if (net_get(CATALOG_URL, &text, &n, NULL, NULL)) {
+	if (!g_offline && net_get(CATALOG_URL, &text, &n, NULL, NULL)) {
 		struct catalog fresh = { 0 };
 		scopy(fresh.source, sizeof fresh.source, CATALOG_URL);
 		if (catalog_parse(&fresh, (const char *)text) || fresh.manager.present) {
@@ -213,18 +216,92 @@ bool catalog_load(struct catalog *c, const char *source)
 		catalog_free(&fresh);
 	}
 	char why[400];
-	scopy(why, sizeof why, last_error());
-	/* The site did not answer: the last catalog read. */
+	scopy(why, sizeof why, g_offline ? "--offline" : last_error());
+	/* The site did not answer (or was not asked): the last catalog read. */
 	if (have_cache && (text = fs_read(cache, &n)) != NULL) {
 		bool ok = catalog_parse(c, (const char *)text);
 		free(text);
 		c->from_cache = true;
 		scopy(c->source, sizeof c->source, cache);
-		if (ok)
-			snprintf(c->error, sizeof c->error, "The site did not answer (%s): the catalog read on %s is shown.",
-			         why, settings_get("catalog_read") ? settings_get("catalog_read") : "an earlier day");
+		const char *when = settings_get("catalog_read") ? settings_get("catalog_read") : "an earlier day";
+		if (ok && g_offline)
+			snprintf(c->error, sizeof c->error, "Offline (--offline): the catalog read on %s is shown.", when);
+		else if (ok)
+			snprintf(c->error, sizeof c->error, "The site did not answer (%s): the catalog read on %s is shown.", why, when);
 		return ok;
 	}
-	snprintf(c->error, sizeof c->error, "Could not read the catalog: %s", why);
+	if (g_offline)
+		snprintf(c->error, sizeof c->error, "Offline (--offline), and no catalog read before to show.");
+	else
+		snprintf(c->error, sizeof c->error, "Could not read the catalog: %s", why);
 	return false;
+}
+
+/* ---- rq-manager\updates.json ----
+ *
+ * RQ MOD never goes on the network: the game reads this file to say in its Config's Mods tab and on
+ * its title what has a newer release. It holds every mod of the catalog, installed or not, so the
+ * game can answer for any mod it loads; a release's notes as a link. */
+
+static void add_str(cJSON *o, const char *key, const char *value)
+{
+	cJSON_AddStringToObject(o, key, value ? value : "");
+}
+
+bool updates_write(const char *game, const struct catalog *c, char **text)
+{
+	if (text)
+		*text = NULL;
+	if (!c->loaded || !game || !game[0])
+		return false;
+	time_t t = time(NULL);
+	struct tm tm;
+	gmtime_s(&tm, &t);
+	char checked[32];
+	strftime(checked, sizeof checked, "%Y-%m-%dT%H:%M:%SZ", &tm);
+	cJSON *o = cJSON_CreateObject();
+	cJSON_AddNumberToObject(o, "format", UPDATES_FORMAT);
+	add_str(o, "checked", checked);
+	add_str(o, "catalog", c->generated);
+	cJSON_AddBoolToObject(o, "fromCache", c->from_cache);
+	cJSON *m = cJSON_AddObjectToObject(o, "manager");
+	add_str(m, "version", MANAGER_VERSION);
+	add_str(m, "latest", c->manager.present ? c->manager.version : "");
+	char exe[PATHN] = "";
+	win_exe_path(exe, sizeof exe);
+	add_str(m, "exe", exe);
+	if (c->engine.present) {
+		cJSON *e = cJSON_AddObjectToObject(o, "rqmod");
+		add_str(e, "latest", c->engine.version);
+		add_str(e, "stage", c->engine.stage);
+		add_str(e, "published", c->engine.published);
+		add_str(e, "notes", c->engine.notes);
+	} else {
+		cJSON_AddNullToObject(o, "rqmod");
+	}
+	cJSON *mods = cJSON_AddObjectToObject(o, "mods");
+	for (int i = 0; i < c->nmods; i++) {
+		const struct cat_mod *x = &c->mods[i];
+		cJSON *e = cJSON_AddObjectToObject(mods, x->id);
+		add_str(e, "latest", x->version);
+		add_str(e, "loader", x->loader);
+		add_str(e, "published", x->published);
+		char notes[400] = "";
+		if (starts_with(x->repo, "https://") && x->tag[0])
+			snprintf(notes, sizeof notes, "%s/releases/tag/%s", x->repo, x->tag);
+		add_str(e, "notes", notes);
+	}
+	char *json = cJSON_Print(o);
+	cJSON_Delete(o);
+	char path[PATHN];
+	mgr_path(path, sizeof path, game, "updates.json");
+	/* Through a temporary file and a rename, so the game never reads half of it. */
+	bool ok = json && fs_write(path, json, strlen(json));
+	if (!ok)
+		log_note("Could not write %s.", path);
+	if (text && ok)
+		*text = json;
+	else
+		free(json);
+	return ok;
 }

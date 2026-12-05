@@ -1,7 +1,7 @@
 /* rq-manager.exe: the window, the command line and --shot.
  *
- *   rq-manager [--game DIR] [--catalog URL|FILE] [--scale F]
- *   rq-manager [--game DIR] [--catalog URL|FILE] [--yes] [--no-save-copy] COMMAND [ID...]
+ *   rq-manager [--game DIR] [--catalog URL|FILE] [--offline] [--scale F]
+ *   rq-manager [--game DIR] [--catalog URL|FILE] [--offline] [--yes] [--no-save-copy] COMMAND [ID...]
  *   rq-manager --shot PAGE FILE.png [--game DIR] [--catalog URL|FILE] [--select ID|progress] [--click LABEL]...
  *              [--size WxH] [--scale F]
  *
@@ -31,7 +31,7 @@ static struct {
 	int nids;
 	const char *clicks[16];
 	int nclicks;
-	bool yes, no_save_copy;
+	bool yes, no_save_copy, offline;
 	int w, h;
 	bool size_given;
 	float scale;
@@ -41,14 +41,18 @@ static void usage(void)
 {
 	win_attach_console();
 	printf(APP_NAME " " MANAGER_VERSION ": installs and updates RQ MOD and its mods in Rance Quest Magnum.\n\n"
-	       "  " APP_EXE " [--game DIR] [--catalog URL|FILE] [--scale F]          the window\n"
-	       "  " APP_EXE " [--game DIR] [--catalog URL|FILE] [--yes] [--no-save-copy] COMMAND [ID...]\n"
+	       "  " APP_EXE " [--game DIR] [--catalog URL|FILE] [--offline] [--scale F]          the window\n"
+	       "  " APP_EXE " [--game DIR] [--catalog URL|FILE] [--offline] [--yes] [--no-save-copy] COMMAND [ID...]\n"
 	       "      status                       JSON: RQ MOD, each mod and its state\n"
+	       "      check                        reads the catalog and writes rq-manager\\updates.json\n"
+	       "                                   (what RQ MOD shows as newer in the game), and prints it\n"
 	       "      install-rqmod | update-rqmod | remove-rqmod\n"
 	       "      install ID... | update ID... | update-all\n"
 	       "      off ID... | on ID... | remove ID... | restore ID|rqmod | fix FOLDER\n"
 	       "      update-manager               this program, from the catalog\n"
 	       "    --catalog: a test catalog instead of the site's (it may name zips on disk)\n"
+	       "    --offline: the catalog read last, without asking the site\n"
+	       "    Each read of the catalog writes rq-manager\\updates.json in the game folder.\n"
 	       "    --yes: agree to what a step asks (a dependency, a conflict turned off, RQ MOD first);\n"
 	       "      it copies the save folder first when a mod that stays in the save changes,\n"
 	       "      unless --no-save-copy\n"
@@ -70,6 +74,8 @@ static void parse_args(int argc, char **argv)
 			A.yes = true;
 		else if (!strcmp(a, "--no-save-copy"))
 			A.no_save_copy = true;
+		else if (!strcmp(a, "--offline"))
+			A.offline = g_offline = true;
 		else if (!strcmp(a, "--shot") && i + 2 < argc) {
 			A.shot_page = argv[++i];
 			A.shot_path = argv[++i];
@@ -224,10 +230,30 @@ static int cmd_status(void)
 	return GC.ok ? 0 : 1;
 }
 
+/* check: the catalog read and rq-manager\updates.json written (as each command does), then printed. */
+static int cmd_check(bool wrote, char *text)
+{
+	int code = 1;
+	if (!GC.ok)
+		fprintf(stderr, APP_EXE ": %s\n", GC.why);
+	else if (!CC.loaded)
+		fprintf(stderr, APP_EXE ": %s\n", CC.error[0] ? CC.error : "no catalog");
+	else if (!wrote)
+		fprintf(stderr, APP_EXE ": could not write rq-manager\\updates.json in %s\n", GC.dir);
+	else {
+		if (CC.error[0])
+			fprintf(stderr, APP_EXE ": %s\n", CC.error);
+		printf("%s\n", text);
+		code = 0;
+	}
+	free(text);
+	return code;
+}
+
 static int run_cli(void)
 {
 	g_cli = true;
-	g_json_out = !strcmp(A.cmd, "status");
+	g_json_out = !strcmp(A.cmd, "status") || !strcmp(A.cmd, "check");
 	win_attach_console();
 	char dir[PATHN];
 	if (!find_game(dir, sizeof dir)) {
@@ -236,6 +262,17 @@ static int run_cli(void)
 	}
 	game_scan(&GC, dir);
 	bool cat_ok = catalog_load(&CC, A.catalog);
+	char *written = NULL;
+	bool wrote = GC.ok && CC.loaded && updates_write(GC.dir, &CC, &written);
+	if (!strcmp(A.cmd, "check")) {
+		if (A.nids) {
+			free(written);
+			usage();
+			return 2;
+		}
+		return cmd_check(wrote, written);
+	}
+	free(written);
 	if (!strcmp(A.cmd, "status"))
 		return cmd_status();
 	if (!GC.ok) {

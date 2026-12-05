@@ -40,6 +40,7 @@ static bool demo_progress;       /* --shot of the progress window */
 enum job { JOB_NONE, JOB_CATALOG, JOB_PLAN, JOB_SELF };
 static volatile enum job job;
 static HANDLE job_thread;
+static int cat_reads;            /* the catalog's reads, for rq-manager\updates.json */
 
 static void notice(const char *fmt, ...)
 {
@@ -121,6 +122,7 @@ static void finish_job(void)
 		catalog_free(&C);
 		C = C_new;
 		memset(&C_new, 0, sizeof C_new);
+		cat_reads++;
 		return;
 	}
 	free(report);
@@ -957,11 +959,27 @@ static void status_line(void)
 		igTextColored(DIM, "RQ Manager %s", MANAGER_VERSION);
 }
 
+/* rq-manager\updates.json, for the game: written once for each read of the catalog and each game
+ * folder the window holds. */
+static void keep_updates(void)
+{
+	static int reads_done = -1;
+	static char dir_done[PATHN];
+	if (job != JOB_NONE || !C.loaded || !G.ok)
+		return;
+	if (reads_done == cat_reads && !strcmp(dir_done, G.dir))
+		return;
+	reads_done = cat_reads;
+	scopy(dir_done, sizeof dir_done, G.dir);
+	updates_write(G.dir, &C, NULL);
+}
+
 void ui_frame(void)
 {
 	if (job != JOB_NONE && S.done)
 		finish_job();
 	look_again();
+	keep_updates();
 	ImGuiIO *io = igGetIO_Nil();
 	igSetNextWindowPos(v2(0, 0), ImGuiCond_Always, v2(0, 0));
 	igSetNextWindowSize(io->DisplaySize, ImGuiCond_Always);

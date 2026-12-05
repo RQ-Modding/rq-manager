@@ -6,7 +6,7 @@
  *   fs.c       files and folders by UTF-8 paths (Windows' wide calls), SHA-256 (BCrypt)
  *   net.c      downloads over HTTPS (WinHTTP), with progress and cancel
  *   zip.c      reading a zip (zlib's inflate)
- *   catalog.c  mods.json: read from the site, cached, checked
+ *   catalog.c  mods.json: read from the site, cached, checked; rq-manager\updates.json for the game
  *   game.c     the game folder: checked, scanned (RQ MOD, the mods, the off mods), state.json
  *   ops.c      a step: planned (what it will do, what it asks), then run, with a journal
  *   win.c      the shell: settings, the folder picker, a shortcut, the running game, starting things
@@ -34,6 +34,7 @@
 #define CATALOG_URL "https://rq-modding.github.io/rq-modding-docs/mods.json"
 #define CATALOG_FORMAT 1
 #define STATE_FORMAT 1
+#define UPDATES_FORMAT 1
 
 #define PATHN 1024
 #define IDN 64
@@ -183,6 +184,10 @@ bool catalog_parse(struct catalog *c, const char *text);
 void catalog_free(struct catalog *c);
 const struct cat_mod *catalog_mod(const struct catalog *c, const char *id);
 extern const char *const all_tags[];
+extern bool g_offline;   /* --offline: the catalog read last, without asking the site */
+/* rq-manager\updates.json in the game folder: the catalog's latest releases, which RQ MOD reads to
+ * say in the game what is newer. Written after each read of the catalog; *text the JSON written. */
+bool updates_write(const char *game, const struct catalog *c, char **text);
 
 /* ---- game.c ---- */
 

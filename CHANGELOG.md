@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 (not released)
+
+- **What is newer, for the game.** Each time the Manager reads the list of releases (when its
+  window opens and at Try again, and with each command), it writes `rq-manager\updates.json` in the
+  game folder: when it looked, the list's date, whether the list is the one read last time because
+  the site did not answer, the latest RQ MOD (its version, stage, date and release notes), and each
+  mod of the list, installed or not (its latest version, the RQ MOD it needs, its date and release
+  notes), with this Manager's version and path. RQ MOD never goes on the network: from 2.85.0 it
+  reads this file to say in the game what has a newer release. The file is written through a
+  temporary file and a rename, so the game never reads half of one; a list the Manager could not
+  read leaves it as it was.
+- **`rq-manager check`** reads the list, writes that file and prints it, with no window: for a
+  shortcut or a script that keeps the game's news fresh without opening the Manager. Exit code 0
+  when written, 1 when the list could not be read or the file could not be written.
+- **`--offline`** shows the list read last time without asking the site, in the window and on the
+  command line (a test list given with `--catalog` is read as given).
+
 ## 1.0.1 (not released)
 
 The first release that 1.0.0 updates itself to.

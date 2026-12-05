@@ -69,6 +69,7 @@ In the game folder, beside `mods`:
 | `save-copies\` | The copies of the save folder it made; it never deletes them |
 | `rq-manager.log` | What it did, to attach to a bug report |
 | `busy` | Only while a Manager changes the folder; gone when it ends |
+| `updates.json` | The latest RQ MOD and mods of the list, written each time the Manager reads it, for RQ MOD to say in the game what is newer |
 
 Its own settings (the game folders it was used on) are in `%LOCALAPPDATA%\RQ Manager`.
 
@@ -81,8 +82,9 @@ is named, with a button that moves it up.
 The same work with no window, for scripts and tests:
 
 ```
-rq-manager [--game DIR] [--catalog URL|FILE] [--yes] [--no-save-copy] COMMAND [ID...]
+rq-manager [--game DIR] [--catalog URL|FILE] [--offline] [--yes] [--no-save-copy] COMMAND [ID...]
     status                       JSON: RQ MOD, each mod and its state
+    check                        reads the list, writes rq-manager\updates.json and prints it
     install-rqmod | update-rqmod | remove-rqmod
     install ID... | update ID... | update-all
     off ID... | on ID... | remove ID... | restore ID|rqmod | fix FOLDER
@@ -101,7 +103,32 @@ copy) ends with exit code 3 and the question; `--yes` answers yes. Exit codes: 0
 2 a wrong command line, 3 asks first.
 
 `--catalog` reads another list instead of the site's, such as a file on disk; such a list may name
-zips on disk. It is for testing.
+zips on disk. It is for testing. `--offline` shows the list read last time without asking the site.
+
+Each read of the list (the window's start, Try again, each command) writes `rq-manager\updates.json`
+in the game folder, which RQ MOD reads to say in the game what is newer; the game never goes on the
+network itself. `check` does only that, with no window: a shortcut to `rq-manager.exe check` (or a
+task in Windows' Task Scheduler) keeps the game's news fresh without opening the Manager. The file
+holds when the Manager looked, the list's date, `fromCache` when the site did not answer, the
+latest RQ MOD and every mod of the list, installed or not:
+
+```json
+{
+  "format": 1,
+  "checked": "2026-12-05T21:16:02Z",
+  "catalog": "2026-11-23",
+  "fromCache": false,
+  "manager": { "version": "1.1.0", "latest": "1.1.0", "exe": "C:\\Games\\RQ Manager\\rq-manager.exe" },
+  "rqmod": { "latest": "2.85.0", "stage": "Public Beta", "published": "2026-12-20",
+             "notes": "https://github.com/RQ-Modding/RQ-Mod/releases/tag/v2.85.0" },
+  "mods": {
+    "binoculars": { "latest": "1.2.4", "loader": "2.56.0", "published": "2026-11-18",
+                    "notes": "https://github.com/RQ-Modding/binoculars/releases/tag/v1.2.4" }
+  }
+}
+```
+
+A newer `format` is one an older RQ MOD leaves alone.
 
 ## Building
 
