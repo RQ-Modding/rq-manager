@@ -5,7 +5,7 @@ Rance Quest Magnum, keeps them up to date, turns mods off and on, and puts the l
 when an update goes wrong. It reads the same list of mods as the
 [Mods page](https://rq-modding.github.io/rq-modding-docs/mods): only mods with a release there.
 
-It is for Windows, like RQ MOD. RQ MOD is a public beta, and so is the Manager.
+It is for Windows, like RQ MOD.
 
 ## Getting it
 
@@ -119,8 +119,8 @@ latest RQ MOD and every mod of the list, installed or not:
   "catalog": "2026-11-23",
   "fromCache": false,
   "manager": { "version": "1.1.0", "latest": "1.1.0", "exe": "C:\\Games\\RQ Manager\\rq-manager.exe" },
-  "rqmod": { "latest": "2.85.0", "stage": "Public Beta", "published": "2026-12-20",
-             "notes": "https://github.com/RQ-Modding/RQ-Mod/releases/tag/v2.85.0" },
+  "rqmod": { "latest": "2.91.3", "stage": "", "published": "2026-12-21",
+             "notes": "https://github.com/RQ-Modding/RQ-Mod/releases/tag/v2.91.3" },
   "mods": {
     "binoculars": { "latest": "1.2.4", "loader": "2.56.0", "published": "2026-11-18",
                     "notes": "https://github.com/RQ-Modding/binoculars/releases/tag/v1.2.4" }
