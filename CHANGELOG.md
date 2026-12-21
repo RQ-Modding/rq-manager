@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (not released)
+## 1.1.0 (2026-12-21)
 
 - **What is newer, for the game.** Each time the Manager reads the list of releases (when its
   window opens and at Try again, and with each command), it writes `rq-manager\updates.json` in the
